@@ -121,14 +121,19 @@ def validate_shard(r, expected_pair=None):
         )
 
     # Global S_T rate budget: integrated numerical/shock residual must be strictly dissipative (<0)
-    ir = 0.0
+    iw = 0.0
+    ib = 0.0
+    isym = 0.0
     dst = 0.0
     for j in range(len(ts) - 1):
         dt = ts[j + 1][0] - ts[j][0]
         if dt <= 0.0:
             continue
-        ir += 0.5 * (ts[j][8] + ts[j][9] + ts[j][10] + ts[j + 1][8] + ts[j + 1][9] + ts[j + 1][10]) * dt
+        iw += 0.5 * (ts[j][8] + ts[j + 1][8]) * dt
+        ib += 0.5 * (ts[j][9] + ts[j + 1][9]) * dt
+        isym += 0.5 * (ts[j][10] + ts[j + 1][10]) * dt
         dst += 0.5 * (ts[j + 1][11] - ts[j][11])
+    ir = iw + ib + isym
     assert ir > 0.0 and (dst - ir) < 0.0, "expected strictly dissipative S_T residual"
 
     sLL, sTT, sMX, sFU = sum(gw["LL"]), sum(gw["TT"]), sum(gw["MIX_LT"]), sum(gw["FULL"])
@@ -146,6 +151,10 @@ def validate_shard(r, expected_pair=None):
         "MIX_over_FULL": sMX / sFU,
         "nonLL_over_FULL": 1.0 - sLL / sFU,
         "diss_over_ir": (dst - ir) / ir,
+        "int_rate_total": ir,
+        "int_rate_wall_frac": iw / ir,
+        "int_rate_broken_frac": ib / ir,
+        "int_rate_sym_frac": isym / ir,
         "n_bins": len(kb),
         "n_snaps": len(r["snapshots"]),
     }
@@ -191,6 +200,15 @@ def main():
         assert abs(srow["fTv_end"] - m["fTv_end"]) < 1e-6, f"summary fTv mismatch {fn}"
         assert abs(srow["GW_TT_over_FULL"] - m["TT_over_FULL"]) / m["TT_over_FULL"] < 1e-4, f"summary TT mismatch {fn}"
         assert abs(srow["GW_nonLL_over_FULL"] - m["nonLL_over_FULL"]) < 1e-5, f"summary nonLL mismatch {fn}"
+        assert abs(m["int_rate_wall_frac"] + m["int_rate_broken_frac"] + m["int_rate_sym_frac"] - 1.0) < 1e-12
+        assert abs(srow["int_rate_wall_over_total"] - m["int_rate_wall_frac"]) < 1e-5, f"summary wall frac mismatch {fn}"
+        assert abs(srow["int_rate_broken_over_total"] - m["int_rate_broken_frac"]) < 1e-5, f"summary broken frac mismatch {fn}"
+        assert abs(srow["int_rate_sym_over_total"] - m["int_rate_sym_frac"]) < 1e-5, f"summary sym frac mismatch {fn}"
+        dom = max(
+            [("wall", m["int_rate_wall_frac"]), ("broken", m["int_rate_broken_frac"]), ("sym", m["int_rate_sym_frac"])],
+            key=lambda kv: kv[1],
+        )[0]
+        assert srow["int_rate_dominant"] == dom, f"summary dominant phase mismatch {fn}"
         kE, vJ, reg = kappa_espinosa(exp[0], exp[1])
         assert srow["regime"] == reg and abs(srow["kappa_espinosa"] - kE) < 1e-5
         max_dE = max(max_dE, m["dE_rel"])
@@ -231,14 +249,53 @@ def main():
                 f"1-LL/FULL={m['nonLL_over_FULL']:.4f} diss/ir={m['diss_over_ir']:+.3f}"
             )
 
-    # 5. Verify auxiliary convergence_checks.json.gz loads and matches N=512 anchors
+    # 5. Verify auxiliary convergence_checks.json.gz loads and matches N=512 anchors + d=1 growth factors
     with gzip.open(os.path.join(DATA, "convergence_checks.json.gz"), "rt") as g:
         conv = json.load(g)
     assert is_finite_tree(conv)
     assert conv["resolution_and_dwall_sweep_a030"]["vw040"][-1]["N"] == 512
     assert abs(conv["resolution_and_dwall_sweep_a030"]["vw040"][-1]["fTv_end"] - loaded[12][3]["fTv_end"]) < 1e-6
     assert conv["nyquist_fix_differential_N64"]["a030_v085"]["orig"]["GW_FULL"] == conv["nyquist_fix_differential_N64"]["a030_v085"]["fixed"]["GW_FULL"]
-    print("PASS auxiliary: convergence_checks.json.gz consistent with N=512 anchors")
+    g_parts = []
+    for key in ["vw040", "vw056", "vw070", "vw085"]:
+        byN = {row["N"]: row for row in conv["resolution_and_dwall_sweep_a030"][key] if row["wall_width"] == 1}
+        g64 = byN[512]["fTv_end"] / byN[64]["fTv_end"]
+        assert abs(g64 - summary["convergence_growth_d1_a030"][key]["N64_to_512"]["fTv_end"]) < 1e-3
+        if 96 in byN:
+            g96 = byN[512]["fTv_end"] / byN[96]["fTv_end"]
+            assert abs(g96 - summary["convergence_growth_d1_a030"][key]["N96_to_512"]["fTv_end"]) < 1e-3
+            g_parts.append(f"{key}:{g64:.2f}x/{g96:.2f}x")
+        else:
+            g_parts.append(f"{key}:{g64:.2f}x/n/a")
+    print("PASS auxiliary: convergence_checks.json.gz consistent (d=1 fTv_end 64->512/96->512 = " + ", ".join(g_parts) + ")")
+
+    # 5b. Verify kR*-binned GW sign flip at alpha=0.30 and phase-rate dominance at results_12
+    k_bins_spec = [(1, 5), (5, 10), (10, 20), (20, 50), (50, 100), (100, 1e9)]
+    flip_parts = []
+    for idx_s in range(12, 16):
+        _, vw_s, r_s, _, _ = loaded[idx_s]
+        kR = [k * r_s["Rstar"] for k in r_s["k_bins"]]
+        gw = r_s["gw"]
+        skey = f"vw_{vw_s:.2f}"
+        lo_val = hi_val = None
+        for bidx, (lo, hi) in enumerate(k_bins_spec):
+            sel = [b for b, x in enumerate(kR) if lo < x <= hi and gw["FULL"][b] > 0]
+            sL = sum(gw["LL"][b] for b in sel)
+            sF = sum(gw["FULL"][b] for b in sel)
+            nonll_b = 1.0 - sL / sF
+            assert abs(nonll_b - summary["gw_kRstar_binned_a030"][skey]["bins"][bidx]["nonLL_over_FULL"]) < 1e-5
+            if (lo, hi) == (1, 5):
+                lo_val = nonll_b
+            if (lo, hi) == (20, 50):
+                hi_val = nonll_b
+        assert lo_val > 0.0 and hi_val < 0.0, f"expected low-k positive / high-k negative 1-LL/FULL at vw={vw_s}"
+        flip_parts.append(f"vw={vw_s:.2f}:{lo_val:+.3f}/{hi_val:+.3f}")
+    assert loaded[12][3]["int_rate_broken_frac"] > loaded[12][3]["int_rate_sym_frac"]
+    print("PASS gw_kRstar: alpha=0.30 1-LL/FULL (1,5]/(20,50] = " + ", ".join(flip_parts))
+    print(
+        f"PASS phase_origin: a=0.30,vw=0.40 wall={loaded[12][3]['int_rate_wall_frac']:+.4f} "
+        f"broken={loaded[12][3]['int_rate_broken_frac']:+.4f} sym={loaded[12][3]['int_rate_sym_frac']:+.4f} (broken largest)"
+    )
 
     # 6. Six fail-closed mutation-based tamper tests on real physical observables
     def expect_reject(name, mutator):

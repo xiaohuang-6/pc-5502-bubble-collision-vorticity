@@ -6,6 +6,8 @@ OBS alpha=0.30:
   vw=0.56 Kmax/a=0.4590 (Esp=0.5342) fTv_end=0.02735 fTq_end=0.02632 fTS_end=0.07151 TT/FULL=2.565e-04 MIX/FULL=0.0316 1-LL/FULL=0.0578 diss/ir=-0.583
   vw=0.70 Kmax/a=0.4192 (Esp=0.6160) fTv_end=0.02002 fTq_end=0.01865 fTS_end=0.04980 TT/FULL=2.549e-04 MIX/FULL=0.0327 1-LL/FULL=0.0649 diss/ir=-0.879
   vw=0.85 Kmax/a=0.2763 (Esp=0.4550) fTv_end=0.00726 fTq_end=0.00749 fTS_end=0.03502 TT/FULL=6.244e-05 MIX/FULL=0.0176 1-LL/FULL=0.0455 diss/ir=-0.816
-PASS auxiliary: convergence_checks.json.gz consistent with N=512 anchors
+PASS auxiliary: convergence_checks.json.gz consistent (d=1 fTv_end 64->512/96->512 = vw040:1.79x/1.45x, vw056:2.50x/n/a, vw070:3.04x/2.33x, vw085:1.65x/1.43x)
+PASS gw_kRstar: alpha=0.30 1-LL/FULL (1,5]/(20,50] = vw=0.40:+0.066/-0.057, vw=0.56:+0.147/-0.230, vw=0.70:+0.156/-0.172, vw=0.85:+0.121/-0.164
+PASS phase_origin: a=0.30,vw=0.40 wall=-0.3113 broken=+0.6970 sym=+0.6143 (broken largest)
 PASS tamper: 6/6 real-observable mutations rejected
 OVERALL: PASS
