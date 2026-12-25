@@ -151,10 +151,13 @@ def validate_shard(r, expected_pair=None):
         "MIX_over_FULL": sMX / sFU,
         "nonLL_over_FULL": 1.0 - sLL / sFU,
         "diss_over_ir": (dst - ir) / ir,
+        "int_rate_retained_frac": dst / ir,
         "int_rate_total": ir,
         "int_rate_wall_frac": iw / ir,
         "int_rate_broken_frac": ib / ir,
         "int_rate_sym_frac": isym / ir,
+        "int_rate_l1_over_total": (abs(iw) + abs(ib) + abs(isym)) / ir,
+        "int_rate_opp_signs": min(iw, ib, isym) < -1e-6 * ir,
         "n_bins": len(kb),
         "n_snaps": len(r["snapshots"]),
     }
@@ -204,11 +207,16 @@ def main():
         assert abs(srow["int_rate_wall_over_total"] - m["int_rate_wall_frac"]) < 1e-5, f"summary wall frac mismatch {fn}"
         assert abs(srow["int_rate_broken_over_total"] - m["int_rate_broken_frac"]) < 1e-5, f"summary broken frac mismatch {fn}"
         assert abs(srow["int_rate_sym_over_total"] - m["int_rate_sym_frac"]) < 1e-5, f"summary sym frac mismatch {fn}"
-        dom = max(
+        assert abs(srow["int_rate_l1_over_total"] - m["int_rate_l1_over_total"]) < 1e-5, f"summary L1/Ir mismatch {fn}"
+        assert srow["int_rate_opposite_sign_cancellation"] is m["int_rate_opp_signs"], f"summary opp sign mismatch {fn}"
+        assert abs(srow["int_rate_retained_frac"] - m["int_rate_retained_frac"]) < 1e-5, f"summary retained frac mismatch {fn}"
+        assert abs(srow["diss_over_int_rate"] - m["diss_over_ir"]) < 1e-4, f"summary diss/Ir mismatch {fn}"
+        assert "int_rate_dominant" not in srow, f"withdrawn int_rate_dominant key still present in {fn}"
+        max_signed = max(
             [("wall", m["int_rate_wall_frac"]), ("broken", m["int_rate_broken_frac"]), ("sym", m["int_rate_sym_frac"])],
             key=lambda kv: kv[1],
         )[0]
-        assert srow["int_rate_dominant"] == dom, f"summary dominant phase mismatch {fn}"
+        assert srow["int_rate_max_signed_N512_diagnostic"] == max_signed, f"summary max_signed mismatch {fn}"
         kE, vJ, reg = kappa_espinosa(exp[0], exp[1])
         assert srow["regime"] == reg and abs(srow["kappa_espinosa"] - kE) < 1e-5
         max_dE = max(max_dE, m["dE_rel"])
@@ -290,14 +298,30 @@ def main():
                 hi_val = nonll_b
         assert lo_val > 0.0 and hi_val < 0.0, f"expected low-k positive / high-k negative 1-LL/FULL at vw={vw_s}"
         flip_parts.append(f"vw={vw_s:.2f}:{lo_val:+.3f}/{hi_val:+.3f}")
-    assert loaded[12][3]["int_rate_broken_frac"] > loaded[12][3]["int_rate_sym_frac"]
+    assert summary["phase_partition_status"] == "regional_dominance_claims_withdrawn_diagnostic_only"
+    opp_n = sum(1 for _, _, _, mm, _ in loaded if mm["int_rate_opp_signs"])
+    max_l1 = max(mm["int_rate_l1_over_total"] for _, _, _, mm, _ in loaded)
+    assert opp_n == summary["phase_partition_caveats"]["all_16_shards_opposite_sign_count"] == 14
+    assert abs(max_l1 - summary["phase_partition_caveats"]["all_16_shards_max_l1_over_ir"]) < 1e-4
+    a030_hi = [loaded[i][3]["diss_over_ir"] for i in (13, 14, 15)]
+    assert all(-0.90 <= d <= -0.55 for d in a030_hi), f"unexpected alpha=0.30 vw>=0.56 diss/Ir: {a030_hi}"
+    pp_chk = summary["phase_partition_resolution_check_a030_vw070"]
+    c64_v070 = next(row for row in conv["resolution_and_dwall_sweep_a030"]["vw070"] if row["N"] == 64)
+    assert abs(pp_chk["N64_solve_cpp_repro"]["diss_over_int_r"] - c64_v070["diss_over_int_r"]) < 1e-4
+    assert abs(pp_chk["N64_solve_cpp_repro"]["fTv_end"] - c64_v070["fTv_end"]) < 1e-6
+    assert abs(pp_chk["N512_results_14"]["int_rate_wall_over_total"] - loaded[14][3]["int_rate_wall_frac"]) < 1e-5
+    assert abs(pp_chk["N512_results_14"]["int_rate_broken_over_total"] - loaded[14][3]["int_rate_broken_frac"]) < 1e-5
+    assert abs(pp_chk["N512_results_14"]["int_rate_sym_over_total"] - loaded[14][3]["int_rate_sym_frac"]) < 1e-5
+    assert pp_chk["N64_solve_cpp_repro"]["max_signed_diagnostic_only"] != pp_chk["N512_results_14"]["max_signed_diagnostic_only"]
     print("PASS gw_kRstar: alpha=0.30 1-LL/FULL (1,5]/(20,50] = " + ", ".join(flip_parts))
     print(
-        f"PASS phase_origin: a=0.30,vw=0.40 wall={loaded[12][3]['int_rate_wall_frac']:+.4f} "
-        f"broken={loaded[12][3]['int_rate_broken_frac']:+.4f} sym={loaded[12][3]['int_rate_sym_frac']:+.4f} (broken largest)"
+        f"PASS phase_diag: a=0.30,vw>=0.56 diss/ir={a030_hi[0]:+.3f},{a030_hi[1]:+.3f},{a030_hi[2]:+.3f} "
+        f"(58.3%-87.9% not in d<ST^2>/2); opposite-sign={opp_n}/16, max_L1/Ir={max_l1:.2f}; "
+        f"a=0.30,vw=0.70 N64->N512 flips {pp_chk['N64_solve_cpp_repro']['max_signed_diagnostic_only']}"
+        f"->{pp_chk['N512_results_14']['max_signed_diagnostic_only']} (dominance withdrawn; diagnostic-only)"
     )
 
-    # 6. Six fail-closed mutation-based tamper tests on real physical observables
+    # 6. Seven fail-closed mutation-based tamper tests on real physical observables
     def expect_reject(name, mutator):
         mut = copy.deepcopy(sample_s12)
         mutator(mut)
@@ -313,7 +337,8 @@ def main():
     expect_reject("T4_parseval_exceed_K", lambda d: d["snapshots"][-1]["PT_q"].__setitem__(1, d["snapshots"][-1]["PT_q"][1] + 0.05))
     expect_reject("T5_fv_non_monotone", lambda d: d["timeseries"][60].__setitem__(1, min(1.0, d["timeseries"][59][1] + 0.05)))
     expect_reject("T6_momentum_drift", lambda d: d["timeseries"][10].__setitem__(4, 1e-10))
-    print("PASS tamper: 6/6 real-observable mutations rejected")
+    expect_reject("T7_non_dissipative_ST_rate", lambda d: [d["timeseries"][k].__setitem__(11, d["timeseries"][k][11] + 0.1) for k in (-2, -1)])
+    print("PASS tamper: 7/7 real-observable mutations rejected")
     print("OVERALL: PASS")
 
 

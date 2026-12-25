@@ -18,7 +18,7 @@
       0.85
     ]
   },
-  "headline": "16 completed N=512 3D Higgsless runs (seed=5502, Nbub=86, unconverged at R*/dwall=116): direct collision-generated velocity vorticity fT_v scales as U_f^(1.81..2.09) across alpha=0.05..0.30 (unconverged finite-R*/dwall fits; fT_v,end grows 1.65x-3.04x from N=64->512 and 1.43x-2.33x from N=96->512 at alpha=0.30), reaching peak 0.0551 (end 0.0312; fT_S=0.0833) at alpha=0.30, vw=0.40. Pure TT GW power stays <=2.57e-4 of FULL, while 1-LL/FULL is positive at low k (+0.066 to +0.156 in 1<kR*<=5 at alpha=0.30) and negative at high k (-0.057 to -0.230 in 20<kR*<=50), so the k-integrated 4.55%-6.49% shift is a partial cancellation and LL alone overestimates the high-k spectrum (confirming and extending the hierarchy in Correia et al. 2025, arXiv:2505.17824).",
+  "headline": "16 completed N=512 3D Higgsless runs (seed=5502, Nbub=86, unconverged at R*/dwall=116): direct collision-generated velocity vorticity fT_v scales as U_f^(1.81..2.09) across alpha=0.05..0.30 (unconverged finite-R*/dwall fits; fT_v,end grows 1.65x-3.04x from N=64->512 and 1.43x-2.33x from N=96->512 at alpha=0.30), reaching peak 0.0551 (end 0.0312; fT_S=0.0833) at alpha=0.30, vw=0.40. Pure TT GW power stays <=2.57e-4 of FULL, while 1-LL/FULL is positive at low k (+0.066 to +0.156 in 1<kR*<=5 at alpha=0.30) and negative at high k (-0.057 to -0.230 in 20<kR*<=50), so the k-integrated 4.55%-6.49% shift is a partial cancellation and LL alone overestimates the high-k spectrum (confirming and extending the hierarchy in Correia et al. 2025, arXiv:2505.17824). All claims naming a single region (symmetric, broken, or wall) as the largest/dominant term of <S_T.G> are WITHDRAWN (resolution-dependent: flips at alpha=0.30, vw=0.70 from wall +0.543/broken +0.457/sym +0.000 at N=64 to -0.615/-0.476/+2.091 at N=512; 58.3%-87.9% dissipative residual at alpha=0.30, vw>=0.56; opposite-sign partial cancellation in 14/16 shards; non-flux-consistent centered G and threshold/nonlocal definition).",
   "global_audit_metrics": {
     "max_dE_rel": 2.000007e-11,
     "max_Px_abs": 1.0931e-15,
@@ -45,14 +45,16 @@
   },
   "known_minor_code_findings": [
     "projL() and LTspec() omit zeroing of even-N Nyquist planes (|nx|=N/2, |ny|=N/2, nz=N/2); differential N=64 test shows <=0.015% effect on fT_v and <=0.033% on GW_TT at alpha=0.30, vw=0.85 (<=0.43% / <=1.45% at alpha=0.01, vw=0.85; 0% on GW_FULL), and even smaller at N=512 where k>=pi power is <=3.1e-6 of PL_v.",
-    "diag() is called once extra after the main loop when t already equals t_end, producing 1 duplicate final timestamp in timeseries and snapshots (harmless; deduplicated in integrals)."
+    "diag() is called once extra after the main loop when t already equals t_end, producing 1 duplicate final timestamp in timeseries and snapshots (harmless; deduplicated in integrals).",
+    "diag() computes G_i = -d_j(w u_i u_j) via a 2nd-order centered finite difference on cell primitives rather than the MC-limited Rusanov fluxes used to evolve S in rhs(), and splits regions by hard thresholds eps/alpha > 0.999 (sym), < 0.001 (broken), else wall (full width 2*arctanh(0.998)*dwall ~ 6.91*dwall); together with shock/timestep dissipation and global Fourier projection of S_T, regional <S_T.G> fractions are diagnostic-only."
   ],
   "scope_limits": [
     "Single random bubble configuration (seed=5502, Nbub=86); no multi-seed ensemble variance yet.",
     "Fixed dwall=1.0 (R*/dwall=116): fT values and fitted U_f exponents are UNCONVERGED. At alpha=0.30 with dwall=1.0, fTv_end grows from N=64->512 by 1.79x (vw=0.40), 2.50x (0.56), 3.04x (0.70), and 1.65x (0.85), and from N=96->512 by 1.45x (0.40), 2.33x (0.70), and 1.43x (0.85); no N=256 run or continuum extrapolation is included.",
     "Constant wall velocity (Higgsless approximation): no scalar-field backreaction or reheated-droplet wall slowing (cf. Cutting, Hindmarsh & Weir 2020).",
     "GW outputs are unnormalized shell sums (|k|<=pi); ratios are well-defined but absolute Omega_GW h^2 is not computed.",
-    "Integration stops at t_complete + 2 R*, before asymptotic late-time decaying turbulence (cf. Caprini et al. 2025)."
+    "Integration stops at t_complete + 2 R*, before asymptotic late-time decaying turbulence (cf. Caprini et al. 2025).",
+    "Regional <S_T.G> phase-partition fractions are WITHDRAWN as physical dominance claims: they depend on resolution/R*/dwall (at alpha=0.30, vw=0.70, dwall=1.0, seed=5502, wall/broken/sym flips from +0.5430/+0.4570/+0.0001 at N=64 to -0.6150/-0.4757/+2.0908 at N=512), exhibit large dissipative residuals (diss/I_r = -0.5829, -0.8788, -0.8156, i.e., 58.3%-87.9% not appearing as growth of <|S_T|^2>/2 at alpha=0.30, vw>=0.56; -0.0968 to -0.8815 across all 16 shards), have opposite-sign partial cancellation in 14/16 shards (L1/I_r up to 7.46), and depend on the centered-difference G (inconsistent with rhs() Rusanov fluxes), the ~6.91*dwall threshold mask, and nonlocal projection of S_T."
   ],
   "scaling_fits_alpha_005_to_030": {
     "vw_0.40": {
@@ -150,7 +152,10 @@
       "int_rate_wall_over_total": -0.02102,
       "int_rate_broken_over_total": -0.08732,
       "int_rate_sym_over_total": 1.10834,
-      "int_rate_dominant": "sym"
+      "int_rate_l1_over_total": 1.216679,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.873716,
+      "int_rate_max_signed_N512_diagnostic": "sym"
     },
     {
       "file": "results_1.json.gz",
@@ -214,7 +219,10 @@
       "int_rate_wall_over_total": -1.729023,
       "int_rate_broken_over_total": -0.6783,
       "int_rate_sym_over_total": 3.407323,
-      "int_rate_dominant": "sym"
+      "int_rate_l1_over_total": 5.814646,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.429535,
+      "int_rate_max_signed_N512_diagnostic": "sym"
     },
     {
       "file": "results_2.json.gz",
@@ -277,7 +285,10 @@
       "int_rate_wall_over_total": 3.220309,
       "int_rate_broken_over_total": -2.220309,
       "int_rate_sym_over_total": 0.0,
-      "int_rate_dominant": "wall"
+      "int_rate_l1_over_total": 5.440619,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.716614,
+      "int_rate_max_signed_N512_diagnostic": "wall"
     },
     {
       "file": "results_3.json.gz",
@@ -340,7 +351,10 @@
       "int_rate_wall_over_total": 0.714748,
       "int_rate_broken_over_total": 0.285251,
       "int_rate_sym_over_total": 1e-06,
-      "int_rate_dominant": "wall"
+      "int_rate_l1_over_total": 1.0,
+      "int_rate_opposite_sign_cancellation": false,
+      "int_rate_retained_frac": 0.90187,
+      "int_rate_max_signed_N512_diagnostic": "wall"
     },
     {
       "file": "results_4.json.gz",
@@ -401,7 +415,10 @@
       "int_rate_wall_over_total": -0.013395,
       "int_rate_broken_over_total": -0.008392,
       "int_rate_sym_over_total": 1.021788,
-      "int_rate_dominant": "sym"
+      "int_rate_l1_over_total": 1.043575,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.901503,
+      "int_rate_max_signed_N512_diagnostic": "sym"
     },
     {
       "file": "results_5.json.gz",
@@ -462,7 +479,10 @@
       "int_rate_wall_over_total": -1.893416,
       "int_rate_broken_over_total": -0.088669,
       "int_rate_sym_over_total": 2.982085,
-      "int_rate_dominant": "sym"
+      "int_rate_l1_over_total": 4.96417,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.44422,
+      "int_rate_max_signed_N512_diagnostic": "sym"
     },
     {
       "file": "results_6.json.gz",
@@ -525,7 +545,10 @@
       "int_rate_wall_over_total": 4.228532,
       "int_rate_broken_over_total": -3.228864,
       "int_rate_sym_over_total": 0.000332,
-      "int_rate_dominant": "wall"
+      "int_rate_l1_over_total": 7.457728,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.21363,
+      "int_rate_max_signed_N512_diagnostic": "wall"
     },
     {
       "file": "results_7.json.gz",
@@ -586,7 +609,10 @@
       "int_rate_wall_over_total": 0.822722,
       "int_rate_broken_over_total": 0.177277,
       "int_rate_sym_over_total": 0.0,
-      "int_rate_dominant": "wall"
+      "int_rate_l1_over_total": 1.0,
+      "int_rate_opposite_sign_cancellation": false,
+      "int_rate_retained_frac": 0.699606,
+      "int_rate_max_signed_N512_diagnostic": "wall"
     },
     {
       "file": "results_8.json.gz",
@@ -647,7 +673,10 @@
       "int_rate_wall_over_total": -0.125148,
       "int_rate_broken_over_total": 0.190762,
       "int_rate_sym_over_total": 0.934386,
-      "int_rate_dominant": "sym"
+      "int_rate_l1_over_total": 1.250296,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.903161,
+      "int_rate_max_signed_N512_diagnostic": "sym"
     },
     {
       "file": "results_9.json.gz",
@@ -708,7 +737,10 @@
       "int_rate_wall_over_total": -1.444691,
       "int_rate_broken_over_total": 0.169076,
       "int_rate_sym_over_total": 2.275615,
-      "int_rate_dominant": "sym"
+      "int_rate_l1_over_total": 3.889383,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.442088,
+      "int_rate_max_signed_N512_diagnostic": "sym"
     },
     {
       "file": "results_10.json.gz",
@@ -771,7 +803,10 @@
       "int_rate_wall_over_total": 2.256232,
       "int_rate_broken_over_total": -1.706925,
       "int_rate_sym_over_total": 0.450693,
-      "int_rate_dominant": "wall"
+      "int_rate_l1_over_total": 4.41385,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.118486,
+      "int_rate_max_signed_N512_diagnostic": "wall"
     },
     {
       "file": "results_11.json.gz",
@@ -832,7 +867,10 @@
       "int_rate_wall_over_total": 1.111604,
       "int_rate_broken_over_total": -0.111604,
       "int_rate_sym_over_total": 0.0,
-      "int_rate_dominant": "wall"
+      "int_rate_l1_over_total": 1.223208,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.527079,
+      "int_rate_max_signed_N512_diagnostic": "wall"
     },
     {
       "file": "results_12.json.gz",
@@ -893,7 +931,10 @@
       "int_rate_wall_over_total": -0.311278,
       "int_rate_broken_over_total": 0.697,
       "int_rate_sym_over_total": 0.614278,
-      "int_rate_dominant": "broken"
+      "int_rate_l1_over_total": 1.622557,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.781696,
+      "int_rate_max_signed_N512_diagnostic": "broken"
     },
     {
       "file": "results_13.json.gz",
@@ -954,7 +995,10 @@
       "int_rate_wall_over_total": -0.874072,
       "int_rate_broken_over_total": 0.496746,
       "int_rate_sym_over_total": 1.377326,
-      "int_rate_dominant": "sym"
+      "int_rate_l1_over_total": 2.748145,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.417074,
+      "int_rate_max_signed_N512_diagnostic": "sym"
     },
     {
       "file": "results_14.json.gz",
@@ -1015,7 +1059,10 @@
       "int_rate_wall_over_total": -0.615032,
       "int_rate_broken_over_total": -0.475722,
       "int_rate_sym_over_total": 2.090754,
-      "int_rate_dominant": "sym"
+      "int_rate_l1_over_total": 3.181508,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.121217,
+      "int_rate_max_signed_N512_diagnostic": "sym"
     },
     {
       "file": "results_15.json.gz",
@@ -1076,7 +1123,10 @@
       "int_rate_wall_over_total": 2.685552,
       "int_rate_broken_over_total": -1.685552,
       "int_rate_sym_over_total": 0.0,
-      "int_rate_dominant": "wall"
+      "int_rate_l1_over_total": 4.371103,
+      "int_rate_opposite_sign_cancellation": true,
+      "int_rate_retained_frac": 0.184404,
+      "int_rate_max_signed_N512_diagnostic": "wall"
     }
   ],
   "convergence_growth_d1_a030": {
@@ -1455,6 +1505,79 @@
           "cross_over_FULL": -0.7023
         }
       ]
+    }
+  },
+  "phase_partition_status": "regional_dominance_claims_withdrawn_diagnostic_only",
+  "phase_partition_caveats": {
+    "status": "WITHDRAWN: no region (symmetric, broken, or wall) is claimed to be the physically largest or dominant term of <S_T.G>.",
+    "wall_mask_definition": "0.001 <= eps/alpha <= 0.999 (full thickness 2*arctanh(0.998)*dwall = 6.9068*dwall)",
+    "G_discretization": "2nd-order centered finite difference of w*u_i*u_j in diag(), inconsistent with MC-limited Rusanov fluxes in rhs()",
+    "nonlocal_projection": "S_T is globally Helmholtz-projected in Fourier space, so pointwise S_T.G is not an independent regional projection of G",
+    "all_16_shards_diss_over_ir_range": [
+      -0.881514,
+      -0.096839
+    ],
+    "all_16_shards_opposite_sign_count": 14,
+    "all_16_shards_max_l1_over_ir": 7.457728,
+    "alpha030_vw_ge_056_diss_over_ir": {
+      "vw_0.56": -0.5829,
+      "vw_0.70": -0.8788,
+      "vw_0.85": -0.8156
+    },
+    "alpha030_vw_ge_056_not_in_dST2_half_pct_range": [
+      58.29,
+      87.88
+    ]
+  },
+  "phase_partition_resolution_check_a030_vw070": {
+    "provenance": "N=64 run reproduced verbatim by compiling untouched data/solve.cpp.gz with args `64 0.3 0.7 100 5502 2.0` (matches data/convergence_checks.json.gz identically on Kmax/a, Kend/a, fTv_end, ST2_end, GW_LL, GW_TT, GW_MIX_LT, GW_FULL, and diss_over_int_r). N=512 values come directly from archived data/results_14.json.gz.",
+    "N64_solve_cpp_repro": {
+      "N": 64,
+      "alpha": 0.3,
+      "vw": 0.7,
+      "wall_width": 1.0,
+      "Nbubbles": 86,
+      "Rstar": 14.4993,
+      "Rstar_over_dwall": 14.4993,
+      "dE_rel_max": 1.539e-12,
+      "Px_abs_max": 5.621e-16,
+      "fTv_end": 0.006592557,
+      "ST2_end": 0.004684228,
+      "int_rate_wall": 0.003222731,
+      "int_rate_broken": 0.00271235,
+      "int_rate_sym": 4.1958e-07,
+      "int_rate_total": 0.005935501,
+      "int_rate_wall_over_total": 0.542959,
+      "int_rate_broken_over_total": 0.456971,
+      "int_rate_sym_over_total": 7.1e-05,
+      "int_rate_l1_over_total": 1.0,
+      "int_rate_retained_frac": 0.394594,
+      "diss_over_int_r": -0.6054,
+      "diss_over_int_r_exact": -0.605406,
+      "max_signed_diagnostic_only": "wall"
+    },
+    "N512_results_14": {
+      "N": 512,
+      "alpha": 0.3,
+      "vw": 0.7,
+      "wall_width": 1.0,
+      "Nbubbles": 86,
+      "Rstar": 115.994,
+      "Rstar_over_dwall": 115.994,
+      "fTv_end": 0.02002451,
+      "ST2_end": 0.009156297,
+      "int_rate_wall": -0.02322863,
+      "int_rate_broken": -0.01796715,
+      "int_rate_sym": 0.07896394,
+      "int_rate_total": 0.03776816,
+      "int_rate_wall_over_total": -0.615032,
+      "int_rate_broken_over_total": -0.475722,
+      "int_rate_sym_over_total": 2.090754,
+      "int_rate_l1_over_total": 3.181508,
+      "int_rate_retained_frac": 0.121217,
+      "diss_over_int_r": -0.8788,
+      "diss_over_int_r_exact": -0.878783,
+      "max_signed_diagnostic_only": "sym"
     }
   }
 }
