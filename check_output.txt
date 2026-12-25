@@ -1,0 +1,11 @@
+PASS manifest: 19 files SHA-256 verified
+PASS shards: 16/16 complete (N=512, Nbub=86), snaps=304, gw_bins=7120, max_dE/E=2.00e-11, max_|Px|=1.09e-15, max_fT_err=4.96e-09, max_Parseval_gap=1.08e-04
+PASS scaling: fT_v vs U_f exponents = vw=0.40:1.81, vw=0.56:1.96, vw=0.70:2.09, vw=0.85:2.06
+OBS alpha=0.30:
+  vw=0.40 Kmax/a=0.4160 (Esp=0.3874) fTv_end=0.03123 fTq_end=0.03301 fTS_end=0.08331 TT/FULL=2.126e-04 MIX/FULL=0.0297 1-LL/FULL=0.0508 diss/ir=-0.218
+  vw=0.56 Kmax/a=0.4590 (Esp=0.5342) fTv_end=0.02735 fTq_end=0.02632 fTS_end=0.07151 TT/FULL=2.565e-04 MIX/FULL=0.0316 1-LL/FULL=0.0578 diss/ir=-0.583
+  vw=0.70 Kmax/a=0.4192 (Esp=0.6160) fTv_end=0.02002 fTq_end=0.01865 fTS_end=0.04980 TT/FULL=2.549e-04 MIX/FULL=0.0327 1-LL/FULL=0.0649 diss/ir=-0.879
+  vw=0.85 Kmax/a=0.2763 (Esp=0.4550) fTv_end=0.00726 fTq_end=0.00749 fTS_end=0.03502 TT/FULL=6.244e-05 MIX/FULL=0.0176 1-LL/FULL=0.0455 diss/ir=-0.816
+PASS auxiliary: convergence_checks.json.gz consistent with N=512 anchors
+PASS tamper: 6/6 real-observable mutations rejected
+OVERALL: PASS

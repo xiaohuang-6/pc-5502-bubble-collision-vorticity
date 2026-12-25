@@ -1,0 +1,8 @@
+# Verification Log — PC-5502
+
+- Audited all 16 `N=512` 3D Higgsless relativistic hydrodynamics shards (`seed=5502`, `Nbub=86`, `R*=115.994`, `alpha in {0.01,0.05,0.1,0.3}`, `vw in {0.4,0.56,0.7,0.85}`): all `final=true`, `fv_end=0.0`, zero NaN/Inf, zero runtime errors/warnings.
+- Line-by-line audit of `solve.cpp`: confirmed bag EoS `prims()` round-trip (`4.23e-12`), MC-limited Rusanov flux conservation (`max dE/E = 2.00e-11`, `max |Px| = 1.09e-15`), `TT` projector vs exact `Lambda` (`2.22e-14`), r2c Parseval (`5.95e-16`), and pure gradient `fracT` (`3.06e-46`).
+- Disclosed latent even-N Nyquist-plane defect in `projL()`/`LTspec()` and bounded it via differential `N=64` runs (`<=0.015%` on `fT_v`, `<=0.033%` on `GW_TT` at `alpha=0.30, vw=0.85`; `0.000` on `GW_FULL`; smaller at `N=512` where `k>=pi` is `<=3.13e-6` of `PL_v`). Noted harmless duplicate final `t_end` timestamp.
+- Ran independent 1D spherical Higgsless hydro validation (`NR=128..1024`) vs Espinosa et al. (2010), isolated `N=64` single-bubble controls (`37x-62x` below `N=512` multi-bubble `fT_v`), and `N=64/96/512` plus fixed-`R*/dwall=14.5` convergence checks.
+- Built pure-stdlib `verify.py` and ran `PYTHONDONTWRITEBYTECODE=1 bash verify.sh` twice: byte-identical `check_output.txt` (SHA-256 `80af4073e5a11be9715799c7b7c5d53ab6ab6b8806b204253f0689416aac8515`), `6/6` mutation-based tamper tests rejected.
+- Checked literature (Espinosa et al. 2010; Hindmarsh et al. 2015, 2017; Cutting, Hindmarsh & Weir 2020; Jinno, Konstandin & Rubira 2020; Jinno et al. 2023; Caprini et al. 2025) and segregated `alpha=0.01` as floor-marginal and `results_{1,6,10}` as early thin-shell under-resolved.
